@@ -1,28 +1,46 @@
 import time
 from typing import List, Optional
-from langchain.schema import Document
-from langchain_openai import OpenAIEmbeddings
-from langchain_pinecone import PineconeVectorStore
-from pinecone import Pinecone, ServerlessSpec
+try:
+    from langchain_core.documents import Document
+except ImportError:
+    from langchain.schema import Document
 
 
 class VectorStoreManager:
     def __init__(
         self,
-        api_key: str,
-        environment: str,
-        index_name: str,
+        api_key: Optional[str],
+        environment: Optional[str] = None,
+        index_name: str = "document-intelligence",
         embedding_model: str = "text-embedding-3-small"
     ):
+        self.api_key = api_key
+        self.environment = environment
         self.index_name = index_name
-        self.pc = Pinecone(api_key=api_key)
+        self.embedding_model = embedding_model
+        self._pc = None
+        self._embeddings = None
 
-        self.embeddings = OpenAIEmbeddings(
-            model=embedding_model,
-            chunk_size=1000
-        )
+    @property
+    def pc(self):
+        if self._pc is None:
+            from pinecone import Pinecone
+            self._pc = Pinecone(api_key=self.api_key)
+        return self._pc
+
+    @property
+    def embeddings(self):
+        if self._embeddings is None:
+            from langchain_openai import OpenAIEmbeddings
+            self._embeddings = OpenAIEmbeddings(
+                model=self.embedding_model,
+                chunk_size=1000
+            )
+        return self._embeddings
 
     def create_index(self, dimension: int = 1536, metric: str = "cosine"):
+        from pinecone import ServerlessSpec
+
         existing_indexes = [index.name for index in self.pc.list_indexes()]
 
         if self.index_name not in existing_indexes:
@@ -42,7 +60,9 @@ class VectorStoreManager:
         else:
             print(f"Index {self.index_name} already exists")
 
-    def add_documents(self, documents: List[Document], batch_size: int = 100) -> PineconeVectorStore:
+    def add_documents(self, documents: List[Document], batch_size: int = 100):
+        from langchain_pinecone import PineconeVectorStore
+
         print(f"Adding {len(documents)} documents to Pinecone...")
 
         vectorstore = PineconeVectorStore.from_documents(
@@ -55,12 +75,13 @@ class VectorStoreManager:
         print("Documents added successfully")
         return vectorstore
 
-    def get_vectorstore(self) -> PineconeVectorStore:
+    def get_vectorstore(self):
+        from langchain_pinecone import PineconeVectorStore
+
         return PineconeVectorStore(
             index_name=self.index_name,
             embedding=self.embeddings
         )
-
     def similarity_search(
         self,
         query: str,

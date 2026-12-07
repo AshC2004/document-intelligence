@@ -41,7 +41,7 @@ print(result['answer'])
 
 ```bash
 # Run interactive mode
-python src/main.py
+python -m src.main
 
 # Run example 1 (indexing)
 python example_usage.py 1
@@ -66,14 +66,15 @@ python example_usage.py 5
 3. Go to "API Keys" section
 4. Copy the key and environment to `.env`
 
-## Testing Sub-2s Latency
+## Inspecting Retrieved Sources and Latency
 
 ```python
 rag = DocumentIntelligenceRAG(use_fast_mode=True)
 result = rag.query("Your question here", verbose=True)
 
-if result['latency'] < 2.0:
-    print(f"✓ Sub-2s: {result['latency']:.3f}s")
+print(f"Latency: {result['latency']:.3f}s")
+for doc in result["documents"]:
+    print(doc.metadata.get("source", "Unknown"))
 ```
 
 ## Customization
@@ -99,7 +100,7 @@ LLM_MODEL=gpt-4-turbo-preview
 **Error: "No module named 'src'"**
 ```bash
 # Run from project root directory
-cd document-intelligence-rag
+cd document-intelligence
 python example_usage.py 2
 ```
 
@@ -109,10 +110,10 @@ python example_usage.py 2
 python example_usage.py 1
 ```
 
-**Slow responses (>2s)**
-- Use `use_fast_mode=True`
-- Set `LLM_MODEL=gpt-3.5-turbo` in `.env`
-- Reduce `retrieval_k` in `src/rag_chain.py`
+**Adjusting retrieval settings**
+- Use `use_fast_mode=True` for `gpt-3.5-turbo` with `k=3` retrieved chunks
+- Set `LLM_MODEL` in `.env`
+- Adjust `k` in `src/rag_chain.py`
 
 ## Next Steps
 
