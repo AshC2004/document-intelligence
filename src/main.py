@@ -1,8 +1,13 @@
 import os
 from dotenv import load_dotenv
-from document_processor import DocumentProcessor
-from vector_store import VectorStoreManager
-from rag_chain import TechnicalQAChain, FastTechnicalQAChain
+try:
+    from .document_processor import DocumentProcessor
+    from .vector_store import VectorStoreManager
+    from .rag_chain import TechnicalQAChain, FastTechnicalQAChain
+except ImportError:
+    from document_processor import DocumentProcessor
+    from vector_store import VectorStoreManager
+    from rag_chain import TechnicalQAChain, FastTechnicalQAChain
 
 
 class DocumentIntelligenceRAG:
@@ -65,10 +70,10 @@ class DocumentIntelligenceRAG:
                 model_name=self.llm_model
             )
 
-    def query(self, question: str) -> dict:
+    def query(self, question: str, verbose: bool = True) -> dict:
         if self.qa_chain is None:
             self.initialize_qa_chain()
-        result = self.qa_chain.query(question)
+        result = self.qa_chain.query(question, verbose=verbose)
         return result
 
     def stream_query(self, question: str):

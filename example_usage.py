@@ -7,10 +7,9 @@ import os
 import sys
 import time
 
-# Add src to path so we can import from our own modules
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from main import DocumentIntelligenceRAG
+from src.main import DocumentIntelligenceRAG
 
 
 def example_1_index_documents():
@@ -39,8 +38,9 @@ def example_2_single_query():
 
     result = rag.query(question, verbose=True)
 
+    sources = [doc.metadata.get("source", "Unknown") for doc in result["documents"]]
     print(f"\nLatency: {result['latency']:.3f}s")
-    print(f"Sub-2s: {'✓ Yes' if result['latency'] < 2.0 else '✗ No'}")
+    print(f"Sources: {sources}")
 
 
 def example_3_multiple_queries():
@@ -119,14 +119,20 @@ def example_5_interactive():
 
 
 if __name__ == "__main__":
-    # Run all examples sequentially
-    example_1_index_documents()
-    time.sleep(1)
-    example_2_single_query()
-    time.sleep(1)
-    example_3_multiple_queries()
-    time.sleep(1)
-    example_4_streaming()
-
-    # To run the interactive example, uncomment the line below
-    # example_5_interactive()
+    examples = {
+        "1": example_1_index_documents,
+        "2": example_2_single_query,
+        "3": example_3_multiple_queries,
+        "4": example_4_streaming,
+        "5": example_5_interactive,
+    }
+    if len(sys.argv) > 1 and sys.argv[1] in examples:
+        examples[sys.argv[1]]()
+    else:
+        example_1_index_documents()
+        time.sleep(1)
+        example_2_single_query()
+        time.sleep(1)
+        example_3_multiple_queries()
+        time.sleep(1)
+        example_4_streaming()

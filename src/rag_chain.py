@@ -1,11 +1,14 @@
 import time
-from typing import Dict, List
+from typing import Any, Dict, List
 from langchain_openai import ChatOpenAI
-from langchain.prompts import ChatPromptTemplate
-from langchain.schema import Document
-from langchain.schema.runnable import RunnablePassthrough
-from langchain.schema.output_parser import StrOutputParser
-
+try:
+    from langchain_core.prompts import ChatPromptTemplate
+    from langchain_core.documents import Document
+    from langchain_core.output_parsers import StrOutputParser
+except ImportError:
+    from langchain.prompts import ChatPromptTemplate
+    from langchain.schema import Document
+    from langchain.schema.output_parser import StrOutputParser
 
 class TechnicalQAChain:
     """The main RAG chain for answering technical questions."""
@@ -30,18 +33,18 @@ class TechnicalQAChain:
         vectorstore,
         model_name: str = "gpt-4-turbo-preview",
         temperature: float = 0,
-        k: int = 4  # Number of docs to retrieve
+        k: int = 4,  # Number of docs to retrieve
+        llm=None,
     ):
         self.vectorstore = vectorstore
         self.docs_to_retrieve = k
 
-        self.llm = ChatOpenAI(
+        self.llm = llm or ChatOpenAI(
             model=model_name,
             temperature=temperature,
             streaming=True,
             max_tokens=1000
         )
-
         self.prompt = ChatPromptTemplate.from_template(self.CHAIN_OF_THOUGHT_TEMPLATE)
 
         self.chain = self._build_chain()
@@ -55,33 +58,20 @@ class TechnicalQAChain:
         return "\n\n".join(formatted)
 
     def _build_chain(self):
-        retriever = self.vectorstore.as_retriever(
-            search_type="similarity",
-            search_kwargs={"k": self.docs_to_retrieve}
-        )
+        return self.prompt | self.llm | StrOutputParser()
 
-        chain = (
-            {
-                "context": retriever | self._format_docs,
-                "question": RunnablePassthrough()
-            }
-            | self.prompt
-            | self.llm
-            | StrOutputParser()
-        )
-
-        return chain
-
-    def query(self, question: str) -> Dict[str, any]:
+    def query(self, question: str, verbose: bool = True) -> Dict[str, Any]:
         start_time = time.time()
         docs = self.vectorstore.similarity_search(question, k=self.docs_to_retrieve)
-        answer = self.chain.invoke(question)
+        context = self._format_docs(docs)
+        answer = self.chain.invoke({"context": context, "question": question})
         end_time = time.time()
         total_time = end_time - start_time
 
-        print(f"\nQuestion: {question}")
-        print(f"\nAnswer:\n{answer}")
-        print(f"\nRetrieved {len(docs)} relevant documents.")
+        if verbose:
+            print(f"\nQuestion: {question}")
+            print(f"\nAnswer:\n{answer}")
+            print(f"\nRetrieved {len(docs)} relevant documents.")
 
         return {
             "answer": answer,
@@ -90,9 +80,10 @@ class TechnicalQAChain:
         }
 
     def stream_query(self, question: str):
-        for chunk in self.chain.stream(question):
+        docs = self.vectorstore.similarity_search(question, k=self.docs_to_retrieve)
+        context = self._format_docs(docs)
+        for chunk in self.chain.stream({"context": context, "question": question}):
             yield chunk
-
 class FastTechnicalQAChain(TechnicalQAChain):
     """A faster version of the chain that uses a simpler prompt and model."""
 
@@ -104,8 +95,8 @@ class FastTechnicalQAChain(TechnicalQAChain):
     """
 
     def __init__(self, vectorstore, **kwargs):
-        kwargs['model_name'] = 'gpt-3.5-turbo'
-        kwargs['k'] = 3  # Retrieve fewer documents
+        kwargs.setdefault('model_name', 'gpt-3.5-turbo')
+        kwargs.setdefault('k', 3)  # Retrieve fewer documents
         super().__init__(vectorstore, **kwargs)
 
         self.prompt = ChatPromptTemplate.from_template(self.FAST_COT_TEMPLATE)

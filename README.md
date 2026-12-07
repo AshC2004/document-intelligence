@@ -1,17 +1,12 @@
 # RAG Pipeline for Technical Q&A
 
-This is my final year project. It's a simple Question & Answer system that uses Retrieval-Augmented Generation (RAG) to answer questions about technical documents. I built it using Python, LangChain, and Pinecone.
+A Question & Answer system that uses Retrieval-Augmented Generation (RAG) to answer questions over technical documents using Python, LangChain, OpenAI embeddings/chat models, and Pinecone.
 
-The main idea is to let a user ask a question in plain English and get an answer from a set of documents.
+## What It Does
 
-## What it Does
-
-*   Loads PDF or text documents from a directory.
-*   Splits the documents into smaller chunks.
-*   Uses OpenAI's models to create embeddings (numerical representations) of the chunks.
-*   Stores these embeddings in a Pinecone vector database.
-*   When a user asks a question, it finds the most relevant document chunks from Pinecone.
-*   It then feeds the question and the relevant chunks to an LLM (like GPT-3.5) to generate an answer.
+* **Document loading & chunking (`src/document_processor.py`):** Loads PDF (`PyPDFLoader`) or plain-text (`TextLoader`) documents from a directory and splits them into overlapping chunks using `RecursiveCharacterTextSplitter` (default `chunk_size=1000`, `chunk_overlap=200`).
+* **Vector indexing & similarity search (`src/vector_store.py`):** Embeds chunks with OpenAI (`text-embedding-3-small` by default), stores them in a Pinecone serverless cosine-similarity index, and runs top-`k` similarity search.
+* **Context formatting & source attribution (`src/rag_chain.py`):** Formats retrieved chunks with their `source` metadata (`Document i (Source: ...)`), invokes the LangChain LCEL prompt/LLM pipeline (`TechnicalQAChain` with Chain-of-Thought prompt or `FastTechnicalQAChain` with a concise prompt), and returns the answer, elapsed latency, and retrieved `Document` objects.
 
 ## How to Run
 
@@ -23,54 +18,61 @@ The main idea is to let a user ask a question in plain English and get an answer
 
 ### Installation
 
-1.  **Clone the project:**
-    ```bash
-    git clone https://github.com/yourusername/document-intelligence-rag.git
-    cd document-intelligence-rag
-    ```
+1. **Clone the project:**
+   ```bash
+   git clone https://github.com/AshC2004/document-intelligence.git
+   cd document-intelligence
+   ```
 
-2.  **Install dependencies:**
-    It's a good idea to use a virtual environment!
-    ```bash
-    python -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
-    ```
+2. **Install dependencies:**
+   ```bash
+   python -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-3.  **Set up your API keys:**
-    Copy the `.env.example` file to a new file called `.env`.
-    ```bash
-    cp .env.example .env
-    ```
-    Then, open `.env` and paste in your API keys.
+3. **Set up your API keys:**
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and add your `OPENAI_API_KEY` and `PINECONE_API_KEY`.
 
 ### Usage
 
-1.  **Add your documents:**
-    Place any PDF or TXT files you want to query inside the `docs/` directory.
+1. **Index documents:**
+   Place PDF or TXT files inside `docs/`, then index them:
+   ```python
+   from src.main import DocumentIntelligenceRAG
 
-2.  **Run the main script:**
-    This will start an interactive session where you can ask questions.
-    ```bash
-    python src/main.py
-    ```
-    The first time you run it, you might need to uncomment the `rag.index_documents(...)` line in `src/main.py` to index your files.
+   rag = DocumentIntelligenceRAG(use_fast_mode=True)
+   rag.index_documents("docs", "**/*.txt")
+   ```
+   Or run `python example_usage.py 1`.
 
-## What I Learned
+2. **Query documents interactively:**
+   ```bash
+   python -m src.main
+   ```
 
-This was my first time building a full RAG pipeline, and I learned a lot:
-- **Embeddings are key:** The quality of the embeddings makes a huge difference in retrieval. I used OpenAI's `text-embedding-3-small` which seemed like a good balance of cost and performance.
-- **Prompt Engineering is hard:** Getting the prompt right for the final answer generation took a lot of trial and error. I ended up using a simple Chain-of-Thought style prompt.
-- **LangChain is powerful but complex:** There's a lot to learn in LangChain. I used the new LCEL syntax which is really cool for building chains.
-- **Vector databases:** I used Pinecone because they have a free tier. It was pretty easy to get started with.
+3. **Run unit tests (offline):**
+   ```bash
+   pytest -q
+   ```
 
-## Future Ideas
+## Project Structure
 
-- Try to build a simple web interface for it using Flask or FastAPI.
-- Experiment with other open-source embedding models instead of OpenAI.
-- See if I can get it working with a local vector database like FAISS to avoid needing Pinecone.
-- Improve the prompt to handle more complex questions.
-
-## Acknowledgments
-
-- This project was heavily inspired by the tutorials and documentation from [LangChain](https://github.com/langchain-ai/langchain) and [Pinecone](https://www.pinecone.io/).
+```
+document-intelligence/
+├── docs/                       # Sample technical documents
+├── src/
+│   ├── __init__.py             # Package exports
+│   ├── document_processor.py   # PDF/text loading and recursive chunking
+│   ├── vector_store.py         # Pinecone index management and similarity search
+│   ├── rag_chain.py            # LCEL QA chains with source attribution
+│   └── main.py                 # DocumentIntelligenceRAG facade and CLI entry point
+├── tests/
+│   └── test_rag.py             # Offline unit tests
+├── example_usage.py            # Indexing, querying, and streaming examples
+├── requirements.txt
+└── setup.py
+```
